@@ -58,11 +58,12 @@ public class ScoreService
     }
 
     private static List<ScoreEntry> GetDefaultScores() =>
-    [
-        new ScoreEntry("IM", 10000),
+     [
+         new ScoreEntry("IM", 10000),
         new ScoreEntry("SO", 8500),
         new ScoreEntry("TI", 7000),
         new ScoreEntry("RED", 5500),
         new ScoreEntry("MEGH", 3000)
-    ];
+     ];
+
 }
