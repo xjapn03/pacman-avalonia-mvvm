@@ -92,5 +92,4 @@ public class GameMap
         _ => CellType.Empty
     };
 
-    
 }
