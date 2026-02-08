@@ -1,15 +1,24 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
+using NetCoreAudio;
 
 namespace CapstoneAvaloniaPacMan.Services;
 
 /// <summary>
-/// Simple sound service for game audio effects.
-/// Uses NAudio-free approach with system sounds as fallback.
+/// Sound service for game audio effects using real .wav files.
+/// Uses NetCoreAudio for cross-platform audio playback (Windows, Linux, macOS).
 /// </summary>
 public class SoundService
 {
     private bool _isMuted;
+    private readonly string _soundsPath;
+    
+    private readonly Player _eatDotPlayer;
+    private readonly Player _eatFruitPlayer;
+    private readonly Player _eatGhostPlayer;
+    private readonly Player _deathPlayer;
+    private readonly Player _startPlayer;
 
     public bool IsMuted
     {
@@ -17,54 +26,72 @@ public class SoundService
         set => _isMuted = value;
     }
 
+    public SoundService()
+    {
+        _soundsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Sprites", "sounds");
+        
+        _eatDotPlayer = new Player();
+        _eatFruitPlayer = new Player();
+        _eatGhostPlayer = new Player();
+        _deathPlayer = new Player();
+        _startPlayer = new Player();
+    }
+
     public void ToggleMute() => _isMuted = !_isMuted;
+
+    private async Task PlaySoundAsync(Player player, string fileName)
+    {
+        if (_isMuted) return;
+        
+        try
+        {
+            var filePath = Path.Combine(_soundsPath, fileName);
+            if (File.Exists(filePath))
+            {
+                await player.Play(filePath);
+            }
+        }
+        catch
+        {
+            // Silently ignore audio errors to not interrupt gameplay
+        }
+    }
 
     public void PlayEatDot()
     {
         if (_isMuted) return;
-        // Console beep as simple sound effect
-        Task.Run(() =>
-        {
-            try { Console.Beep(1000, 50); } catch { }
-        });
+        _ = PlaySoundAsync(_eatDotPlayer, "eat_dot_0.wav");
     }
 
     public void PlayEatBigDot()
     {
         if (_isMuted) return;
-        Task.Run(() =>
-        {
-            try { Console.Beep(1500, 100); } catch { }
-        });
+        // Use eat_fruit sound for big dots (power pellets)
+        _ = PlaySoundAsync(_eatFruitPlayer, "eat_fruit.wav");
+    }
+
+    public void PlayEatGhost()
+    {
+        if (_isMuted) return;
+        _ = PlaySoundAsync(_eatGhostPlayer, "eat_ghost.wav");
     }
 
     public void PlayDeath()
     {
         if (_isMuted) return;
-        Task.Run(() =>
-        {
-            try
-            {
-                Console.Beep(400, 100);
-                Console.Beep(300, 100);
-                Console.Beep(200, 200);
-            }
-            catch { }
-        });
+        _ = PlaySoundAsync(_deathPlayer, "death_0.wav");
     }
 
     public void PlayGameOver()
     {
         if (_isMuted) return;
-        Task.Run(() =>
-        {
-            try
-            {
-                Console.Beep(300, 200);
-                Console.Beep(250, 200);
-                Console.Beep(200, 400);
-            }
-            catch { }
-        });
+        // Reuse death sound for game over
+        _ = PlaySoundAsync(_deathPlayer, "death_0.wav");
+    }
+
+    public void PlayStart()
+    {
+        if (_isMuted) return;
+        _ = PlaySoundAsync(_startPlayer, "start.wav");
     }
 }
