@@ -27,7 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
         CurrentView = viewName switch
         {
             "Menu" => CreateMenuViewModel(),
-            //"Game" => CreateGameViewModel(),
+            "Game" => CreateGameViewModel(),
             "ScoreBoard" => CreateScoreBoardViewModel(),
             _ => CreateMenuViewModel()
         };
@@ -36,8 +36,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private MenuViewModel CreateMenuViewModel() =>
         new(_soundService, (Action<string>)NavigateTo);
 
-    //private GameViewModel CreateGameViewModel() =>
-        //new(_soundService, _scoreService, (Action<string>)NavigateTo);
+    private GameViewModel CreateGameViewModel() =>
+        new(_soundService, _scoreService, (Action<string>)NavigateTo);
 
     private ScoreBoardViewModel CreateScoreBoardViewModel() =>
         new(_scoreService, (Action<string>)NavigateTo);
