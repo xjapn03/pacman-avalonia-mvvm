@@ -1,0 +1,361 @@
+using System;
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CapstoneAvaloniaPacMan.Models;
+using CapstoneAvaloniaPacMan.Services;
+
+namespace CapstoneAvaloniaPacMan.ViewModels;
+
+/// <summary>
+/// ViewModel for the main game screen with all game logic.
+/// </summary>
+public partial class GameViewModel : ViewModelBase
+{
+    private readonly SoundService _soundService;
+    private readonly ScoreService _scoreService;
+    private readonly Action<string> _navigateAction;
+    private readonly DispatcherTimer _gameTimer;
+
+    private DateTime _lastUpdate;
+
+    [ObservableProperty]
+    private int _score;
+
+    [ObservableProperty]
+    private int _lives;
+
+    [ObservableProperty]
+    private GameStatus _gameStatus = GameStatus.Playing;
+
+    [ObservableProperty]
+    private string _statusMessage = "";
+
+    public GameMap Map { get; }
+    public PacMan PacMan { get; }
+    public ObservableCollection<Ghost> Ghosts { get; } = [];
+
+    public int CanvasWidth => GameConstants.CanvasWidth;
+    public int CanvasHeight => GameConstants.CanvasHeight;
+
+    public GameViewModel(SoundService soundService, ScoreService scoreService, Action<string> navigateAction)
+    {
+        _soundService = soundService;
+        _scoreService = scoreService;
+        _navigateAction = navigateAction;
+
+        Map = new GameMap();
+        
+        var spawn = Map.PacManSpawn;
+        PacMan = new PacMan(spawn.col * GameConstants.CellSize, spawn.row * GameConstants.CellSize);
+
+        InitializeGhosts();
+
+        Lives = GameConstants.InitialLives;
+        Score = 0;
+
+        _gameTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(GameConstants.GameTickMs)
+        };
+        _gameTimer.Tick += GameLoop;
+        _lastUpdate = DateTime.Now;
+        _gameTimer.Start();
+        
+        // Play start sound when game begins
+        _soundService.PlayStart();
+    }
+
+    private void InitializeGhosts()
+    {
+        var ghostData = new (string name, IBrush color)[]
+        {
+            ("Blinky", Brushes.Red),
+            ("Pinky", Brushes.Pink),
+            ("Inky", Brushes.Cyan)
+        };
+
+        var spawns = Map.GhostSpawns;
+        for (int i = 0; i < Math.Min(ghostData.Length, spawns.Length); i++)
+        {
+            var ghost = new Ghost(
+                ghostData[i].name,
+                ghostData[i].color,
+                spawns[i].col * GameConstants.CellSize,
+                spawns[i].row * GameConstants.CellSize
+            );
+            Ghosts.Add(ghost);
+        }
+    }
+
+    private void GameLoop(object? sender, EventArgs e)
+    {
+        if (GameStatus != GameStatus.Playing) return;
+
+        var now = DateTime.Now;
+        double deltaSeconds = (now - _lastUpdate).TotalSeconds;
+        _lastUpdate = now;
+
+        // Cap delta to avoid large jumps
+        deltaSeconds = Math.Min(deltaSeconds, 0.1);
+
+
+        UpdatePacMan(deltaSeconds);
+        UpdateGhosts(deltaSeconds);
+        CheckDotCollision();
+        CheckGhostCollision();
+        CheckWinCondition();
+    }
+
+    private void UpdatePacMan(double deltaSeconds)
+    {
+        // Try to change to next direction if possible
+        if (PacMan.NextDirection != Direction.None && 
+            PacMan.NextDirection != PacMan.CurrentDirection)
+        {
+            if (Map.CanMove(PacMan.X, PacMan.Y, PacMan.NextDirection))
+            {
+                // Snap to grid for clean direction change
+                SnapToGridAxis(PacMan, PacMan.NextDirection);
+                PacMan.CurrentDirection = PacMan.NextDirection;
+            }
+        }
+
+        // Move in current direction
+        if (PacMan.CurrentDirection != Direction.None)
+        {
+            var (nextX, nextY) = PacMan.GetNextPosition(PacMan.CurrentDirection, deltaSeconds);
+            
+            // Check if we can move to the new position
+            if (Map.CanMoveToPosition(nextX, nextY, PacMan.CurrentDirection))
+            {
+                PacMan.MoveTo(nextX, nextY);
+                HandleTunnelWrap(PacMan);
+            }
+            else
+            {
+                // Stop at the wall edge, aligned to grid
+                StopAtWall(PacMan, PacMan.CurrentDirection);
+            }
+        }
+    }
+
+    private void UpdateGhosts(double deltaSeconds)
+    {
+        foreach (var ghost in Ghosts)
+        {
+            ghost.UpdateRandomMovement(deltaSeconds);
+
+            var (nextX, nextY) = ghost.GetNextPosition(ghost.CurrentDirection, deltaSeconds);
+            
+            // Use the same collision logic as Pac-Man
+            if (Map.CanMoveToPositionForGhost(nextX, nextY))
+            {
+                ghost.MoveTo(nextX, nextY);
+                HandleTunnelWrap(ghost);
+            }
+            else
+            {
+                // Hit a wall, pick new direction
+                SnapToGridCenter(ghost);
+                ghost.PickRandomDirection();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Snaps entity to grid on the axis perpendicular to movement direction.
+    /// </summary>
+    private static void SnapToGridAxis(GameEntity entity, Direction direction)
+    {
+        int cellSize = GameConstants.CellSize;
+        
+        if (direction == Direction.Up || direction == Direction.Down)
+        {
+            // Snap X to grid
+            entity.MoveTo(
+                Math.Round(entity.X / cellSize) * cellSize,
+                entity.Y
+            );
+        }
+        else
+        {
+            // Snap Y to grid
+            entity.MoveTo(
+                entity.X,
+                Math.Round(entity.Y / cellSize) * cellSize
+            );
+        }
+    }
+
+    /// <summary>
+    /// Snaps entity to the center of current cell.
+    /// </summary>
+    private static void SnapToGridCenter(GameEntity entity)
+    {
+        int cellSize = GameConstants.CellSize;
+        entity.MoveTo(
+            Math.Round(entity.X / cellSize) * cellSize,
+            Math.Round(entity.Y / cellSize) * cellSize
+        );
+    }
+
+    /// <summary>
+    /// Stops entity at wall edge, aligned to grid.
+    /// </summary>
+    private static void StopAtWall(GameEntity entity, Direction direction)
+    {
+        int cellSize = GameConstants.CellSize;
+        
+        switch (direction)
+        {
+            case Direction.Up:
+                entity.MoveTo(entity.X, Math.Ceiling(entity.Y / cellSize) * cellSize);
+                break;
+            case Direction.Down:
+                entity.MoveTo(entity.X, Math.Floor(entity.Y / cellSize) * cellSize);
+                break;
+            case Direction.Left:
+                entity.MoveTo(Math.Ceiling(entity.X / cellSize) * cellSize, entity.Y);
+                break;
+            case Direction.Right:
+                entity.MoveTo(Math.Floor(entity.X / cellSize) * cellSize, entity.Y);
+                break;
+        }
+    }
+
+
+    private static void HandleTunnelWrap(GameEntity entity)
+    {
+        if (entity.X < -GameConstants.CellSize)
+            entity.MoveTo(GameConstants.CanvasWidth, entity.Y);
+        else if (entity.X > GameConstants.CanvasWidth)
+            entity.MoveTo(-GameConstants.CellSize, entity.Y);
+    }
+
+    private void CheckDotCollision()
+    {
+        int row = PacMan.GridRow;
+        int col = PacMan.GridCol;
+        var cell = Map.GetCell(row, col);
+
+        if (cell == CellType.SmallDot)
+        {
+            Map.SetCell(row, col, CellType.Empty);
+            Score += GameConstants.SmallDotScore;
+            _soundService.PlayEatDot();
+        }
+        else if (cell == CellType.BigDot)
+        {
+            Map.SetCell(row, col, CellType.Empty);
+            Score += GameConstants.BigDotScore;
+            _soundService.PlayEatBigDot();
+        }
+    }
+
+    private void CheckGhostCollision()
+    {
+        const double collisionDistance = GameConstants.CellSize * 0.8;
+
+        foreach (var ghost in Ghosts)
+        {
+            double dx = PacMan.X - ghost.X;
+            double dy = PacMan.Y - ghost.Y;
+            double distance = Math.Sqrt(dx * dx + dy * dy);
+
+            if (distance < collisionDistance)
+            {
+                HandlePacManDeath();
+                return;
+            }
+        }
+    }
+
+    private void HandlePacManDeath()
+    {
+        Lives--;
+        _soundService.PlayDeath();
+
+        if (Lives <= 0)
+        {
+            GameOver();
+        }
+        else
+        {
+            ResetPositions();
+        }
+    }
+
+    private void ResetPositions()
+    {
+        var pacSpawn = Map.PacManSpawn;
+        PacMan.Reset(pacSpawn.col * GameConstants.CellSize, pacSpawn.row * GameConstants.CellSize);
+
+        var ghostSpawns = Map.GhostSpawns;
+        for (int i = 0; i < Ghosts.Count && i < ghostSpawns.Length; i++)
+        {
+            Ghosts[i].Reset(
+                ghostSpawns[i].col * GameConstants.CellSize,
+                ghostSpawns[i].row * GameConstants.CellSize
+            );
+        }
+    }
+
+    private void CheckWinCondition()
+    {
+        if (Map.CountRemainingDots() == 0)
+        {
+            GameStatus = GameStatus.Won;
+            StatusMessage = "¡GANASTE!";
+            _gameTimer.Stop();
+            _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
+        }
+    }
+
+    private void GameOver()
+    {
+        GameStatus = GameStatus.GameOver;
+        StatusMessage = "GAME OVER";
+        _gameTimer.Stop();
+        _soundService.PlayGameOver();
+        _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
+    }
+
+    public void HandleKeyDown(Direction direction)
+    {
+        if (GameStatus == GameStatus.Playing)
+        {
+            PacMan.NextDirection = direction;
+        }
+    }
+
+    [RelayCommand]
+    private void Restart()
+    {
+        Map.Reset();
+        Score = 0;
+        Lives = GameConstants.InitialLives;
+        GameStatus = GameStatus.Playing;
+        StatusMessage = "";
+        ResetPositions();
+        _lastUpdate = DateTime.Now;
+        _gameTimer.Start();
+        
+        // Play start sound when game restarts
+        _soundService.PlayStart();
+    }
+
+    [RelayCommand]
+    private void GoToMenu()
+    {
+        _gameTimer.Stop();
+        _navigateAction("Menu");
+    }
+
+    public void Cleanup()
+    {
+        _gameTimer.Stop();
+    }
+}
