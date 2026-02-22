@@ -10,6 +10,11 @@ using CapstoneAvaloniaPacMan.Services;
 namespace CapstoneAvaloniaPacMan.ViewModels;
 
 /// <summary>
+/// Custom delegate for handling score change notifications.
+/// </summary>
+public delegate void ScoreChangedHandler(int oldScore, int newScore);
+
+/// <summary>
 /// ViewModel for the main game screen with all game logic.
 /// </summary>
 public partial class GameViewModel : ViewModelBase
@@ -18,6 +23,7 @@ public partial class GameViewModel : ViewModelBase
     private readonly ScoreService _scoreService;
     private readonly Action<string> _navigateAction;
     private readonly DispatcherTimer _gameTimer;
+    private readonly ScoreChangedHandler _onScoreChanged;
 
     private DateTime _lastUpdate;
 
@@ -45,6 +51,8 @@ public partial class GameViewModel : ViewModelBase
         _soundService = soundService;
         _scoreService = scoreService;
         _navigateAction = navigateAction;
+        _onScoreChanged = (oldScore, newScore) =>
+            Console.WriteLine($"[ScoreChanged] {oldScore} -> {newScore} (+{newScore - oldScore})");
 
         Map = new GameMap();
         
@@ -100,7 +108,6 @@ public partial class GameViewModel : ViewModelBase
 
         // Cap delta to avoid large jumps
         deltaSeconds = Math.Min(deltaSeconds, 0.1);
-
 
         UpdatePacMan(deltaSeconds);
         UpdateGhosts(deltaSeconds);
@@ -226,7 +233,6 @@ public partial class GameViewModel : ViewModelBase
         }
     }
 
-
     private static void HandleTunnelWrap(GameEntity entity)
     {
         if (entity.X < -GameConstants.CellSize)
@@ -308,7 +314,7 @@ public partial class GameViewModel : ViewModelBase
         if (Map.CountRemainingDots() == 0)
         {
             GameStatus = GameStatus.Won;
-            StatusMessage = "¡GANASTE!";
+            StatusMessage = "GANASTE!";
             _gameTimer.Stop();
             _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
         }
@@ -357,5 +363,14 @@ public partial class GameViewModel : ViewModelBase
     public void Cleanup()
     {
         _gameTimer.Stop();
+    }
+
+    /// <summary>
+    /// Called automatically by the source-generated Score property setter.
+    /// Invokes the custom ScoreChangedHandler delegate.
+    /// </summary>
+    partial void OnScoreChanged(int oldValue, int newValue)
+    {
+        _onScoreChanged?.Invoke(oldValue, newValue);
     }
 }
