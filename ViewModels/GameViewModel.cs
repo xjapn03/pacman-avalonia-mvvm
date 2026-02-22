@@ -25,6 +25,7 @@ public partial class GameViewModel : ViewModelBase
     private readonly Action<string> _navigateAction;
     private readonly DispatcherTimer _gameTimer;
     private readonly ScoreChangedHandler _onScoreChanged;
+    private readonly GameEventNotifier _eventNotifier;
 
     private DateTime _lastUpdate;
 
@@ -70,6 +71,10 @@ public partial class GameViewModel : ViewModelBase
         _navigateAction = navigateAction;
         _onScoreChanged = (oldScore, newScore) =>
             Console.WriteLine($"[ScoreChanged] {oldScore} -> {newScore} (+{newScore - oldScore})");
+
+        // Initialize Observer pattern: create notifier and subscribe logger
+        _eventNotifier = new GameEventNotifier();
+        _eventNotifier.Subscribe(new GameLogger());
 
         Map = new GameMap();
         
@@ -303,6 +308,7 @@ public partial class GameViewModel : ViewModelBase
         Lives--;
         _soundService.PlayDeath();
         LivesChanged?.Invoke(this, Lives);
+        _eventNotifier.NotifyLifeLost(Lives);
 
         if (Lives <= 0)
         {
@@ -338,6 +344,7 @@ public partial class GameViewModel : ViewModelBase
             _gameTimer.Stop();
             _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
             GameStatusChanged?.Invoke(this, GameStatus.Won);
+            _eventNotifier.NotifyGameWon(Score);
         }
     }
 
@@ -349,6 +356,7 @@ public partial class GameViewModel : ViewModelBase
         _soundService.PlayGameOver();
         _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
         GameStatusChanged?.Invoke(this, GameStatus.GameOver);
+        _eventNotifier.NotifyGameOver(Score);
     }
 
     public void HandleKeyDown(Direction direction)
@@ -390,10 +398,11 @@ public partial class GameViewModel : ViewModelBase
 
     /// <summary>
     /// Called automatically by the source-generated Score property setter.
-    /// Invokes the custom ScoreChangedHandler delegate.
+    /// Invokes the custom ScoreChangedHandler delegate and notifies observers.
     /// </summary>
     partial void OnScoreChanged(int oldValue, int newValue)
     {
         _onScoreChanged?.Invoke(oldValue, newValue);
+        _eventNotifier.NotifyScoreChanged(newValue);
     }
 }
