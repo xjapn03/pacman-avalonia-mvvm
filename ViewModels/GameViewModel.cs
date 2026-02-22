@@ -39,6 +39,22 @@ public partial class GameViewModel : ViewModelBase
     [ObservableProperty]
     private string _statusMessage = "";
 
+    // Custom events for game state notifications
+    /// <summary>
+    /// Raised when Pac-Man eats a dot. Carries the score value of the dot eaten.
+    /// </summary>
+    public event EventHandler<int>? DotEaten;
+
+    /// <summary>
+    /// Raised when Pac-Man loses a life. Carries the remaining lives count.
+    /// </summary>
+    public event EventHandler<int>? LivesChanged;
+
+    /// <summary>
+    /// Raised when the game status changes (Playing, GameOver, Won).
+    /// </summary>
+    public event EventHandler<GameStatus>? GameStatusChanged;
+
     public GameMap Map { get; }
     public PacMan PacMan { get; }
     public ObservableCollection<Ghost> Ghosts { get; } = [];
@@ -181,7 +197,6 @@ public partial class GameViewModel : ViewModelBase
         
         if (direction == Direction.Up || direction == Direction.Down)
         {
-            // Snap X to grid
             entity.MoveTo(
                 Math.Round(entity.X / cellSize) * cellSize,
                 entity.Y
@@ -189,7 +204,6 @@ public partial class GameViewModel : ViewModelBase
         }
         else
         {
-            // Snap Y to grid
             entity.MoveTo(
                 entity.X,
                 Math.Round(entity.Y / cellSize) * cellSize
@@ -252,12 +266,14 @@ public partial class GameViewModel : ViewModelBase
             Map.SetCell(row, col, CellType.Empty);
             Score += GameConstants.SmallDotScore;
             _soundService.PlayEatDot();
+            DotEaten?.Invoke(this, GameConstants.SmallDotScore);
         }
         else if (cell == CellType.BigDot)
         {
             Map.SetCell(row, col, CellType.Empty);
             Score += GameConstants.BigDotScore;
             _soundService.PlayEatBigDot();
+            DotEaten?.Invoke(this, GameConstants.BigDotScore);
         }
     }
 
@@ -283,6 +299,7 @@ public partial class GameViewModel : ViewModelBase
     {
         Lives--;
         _soundService.PlayDeath();
+        LivesChanged?.Invoke(this, Lives);
 
         if (Lives <= 0)
         {
@@ -317,6 +334,7 @@ public partial class GameViewModel : ViewModelBase
             StatusMessage = "GANASTE!";
             _gameTimer.Stop();
             _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
+            GameStatusChanged?.Invoke(this, GameStatus.Won);
         }
     }
 
@@ -327,6 +345,7 @@ public partial class GameViewModel : ViewModelBase
         _gameTimer.Stop();
         _soundService.PlayGameOver();
         _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
+        GameStatusChanged?.Invoke(this, GameStatus.GameOver);
     }
 
     public void HandleKeyDown(Direction direction)
@@ -351,6 +370,7 @@ public partial class GameViewModel : ViewModelBase
         
         // Play start sound when game restarts
         _soundService.PlayStart();
+        GameStatusChanged?.Invoke(this, GameStatus.Playing);
     }
 
     [RelayCommand]

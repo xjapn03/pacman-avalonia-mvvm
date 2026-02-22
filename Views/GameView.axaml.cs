@@ -130,6 +130,9 @@ public partial class GameView : UserControl
         if (_viewModel != null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.DotEaten -= OnDotEaten;
+            _viewModel.LivesChanged -= OnLivesChanged;
+            _viewModel.GameStatusChanged -= OnGameStatusChanged;
         }
 
         _viewModel = DataContext as GameViewModel;
@@ -137,6 +140,9 @@ public partial class GameView : UserControl
         if (_viewModel != null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.DotEaten += OnDotEaten;
+            _viewModel.LivesChanged += OnLivesChanged;
+            _viewModel.GameStatusChanged += OnGameStatusChanged;
             InitializeGameCanvas();
             _renderTimer.Start();
         }
@@ -460,6 +466,22 @@ public partial class GameView : UserControl
             _viewModel.GoToMenuCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    // Custom event handlers
+    private void OnDotEaten(object? sender, int dotScore)
+    {
+        Console.WriteLine($"[DotEaten] Pac-Man ate a dot worth {dotScore} points");
+    }
+
+    private void OnLivesChanged(object? sender, int remainingLives)
+    {
+        Console.WriteLine($"[LivesChanged] Lives remaining: {remainingLives}");
+    }
+
+    private void OnGameStatusChanged(object? sender, GameStatus newStatus)
+    {
+        Console.WriteLine($"[GameStatusChanged] Status changed to: {newStatus}");
     }
 }
 
