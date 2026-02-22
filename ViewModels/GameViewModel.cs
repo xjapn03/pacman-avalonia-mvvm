@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -277,21 +278,23 @@ public partial class GameViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Uses LINQ Any to detect ghost collision instead of manual foreach loop.
+    /// </summary>
     private void CheckGhostCollision()
     {
         const double collisionDistance = GameConstants.CellSize * 0.8;
 
-        foreach (var ghost in Ghosts)
+        bool collided = Ghosts.Any(ghost =>
         {
             double dx = PacMan.X - ghost.X;
             double dy = PacMan.Y - ghost.Y;
-            double distance = Math.Sqrt(dx * dx + dy * dy);
+            return Math.Sqrt(dx * dx + dy * dy) < collisionDistance;
+        });
 
-            if (distance < collisionDistance)
-            {
-                HandlePacManDeath();
-                return;
-            }
+        if (collided)
+        {
+            HandlePacManDeath();
         }
     }
 

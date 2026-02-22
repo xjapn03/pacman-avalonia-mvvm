@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace CapstoneAvaloniaPacMan.Models;
 
@@ -230,20 +232,22 @@ public class GameMap
     }
 
     /// <summary>
-    /// Counts remaining dots on the map.
+    /// Returns all cells as a flat sequence of (row, col, CellType) tuples using LINQ.
+    /// </summary>
+    public IEnumerable<(int row, int col, CellType type)> GetAllCells()
+    {
+        return Enumerable.Range(0, Height)
+            .SelectMany(row => Enumerable.Range(0, Width)
+                .Select(col => (row, col, type: _cells[row, col])));
+    }
+
+    /// <summary>
+    /// Counts remaining dots on the map using LINQ.
     /// </summary>
     public int CountRemainingDots()
     {
-        int count = 0;
-        for (int row = 0; row < Height; row++)
-        {
-            for (int col = 0; col < Width; col++)
-            {
-                if (_cells[row, col] == CellType.SmallDot || _cells[row, col] == CellType.BigDot)
-                    count++;
-            }
-        }
-        return count;
+        return GetAllCells()
+            .Count(cell => cell.type == CellType.SmallDot || cell.type == CellType.BigDot);
     }
 
     /// <summary>
