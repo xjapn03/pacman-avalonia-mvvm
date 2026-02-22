@@ -39,6 +39,9 @@ public class SoundService
 
     public void ToggleMute() => _isMuted = !_isMuted;
 
+    /// <summary>
+    /// Plays a sound file asynchronously on a background thread using Task.Run.
+    /// </summary>
     private async Task PlaySoundAsync(Player player, string fileName)
     {
         if (_isMuted) return;
@@ -51,47 +54,45 @@ public class SoundService
                 await player.Play(filePath);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Silently ignore audio errors to not interrupt gameplay
+            Console.WriteLine($"[SoundService] Error playing {fileName}: {ex.Message}");
         }
     }
 
     public void PlayEatDot()
     {
         if (_isMuted) return;
-        _ = PlaySoundAsync(_eatDotPlayer, "eat_dot_0.wav");
+        Task.Run(async () => await PlaySoundAsync(_eatDotPlayer, "eat_dot_0.wav"));
     }
 
     public void PlayEatBigDot()
     {
         if (_isMuted) return;
-        // Use eat_fruit sound for big dots (power pellets)
-        _ = PlaySoundAsync(_eatFruitPlayer, "eat_fruit.wav");
+        Task.Run(async () => await PlaySoundAsync(_eatFruitPlayer, "eat_fruit.wav"));
     }
 
     public void PlayEatGhost()
     {
         if (_isMuted) return;
-        _ = PlaySoundAsync(_eatGhostPlayer, "eat_ghost.wav");
+        Task.Run(async () => await PlaySoundAsync(_eatGhostPlayer, "eat_ghost.wav"));
     }
 
     public void PlayDeath()
     {
         if (_isMuted) return;
-        _ = PlaySoundAsync(_deathPlayer, "death_0.wav");
+        Task.Run(async () => await PlaySoundAsync(_deathPlayer, "death_0.wav"));
     }
 
     public void PlayGameOver()
     {
         if (_isMuted) return;
-        // Reuse death sound for game over
-        _ = PlaySoundAsync(_deathPlayer, "death_0.wav");
+        Task.Run(async () => await PlaySoundAsync(_deathPlayer, "death_0.wav"));
     }
 
     public void PlayStart()
     {
         if (_isMuted) return;
-        _ = PlaySoundAsync(_startPlayer, "start.wav");
+        Task.Run(async () => await PlaySoundAsync(_startPlayer, "start.wav"));
     }
 }

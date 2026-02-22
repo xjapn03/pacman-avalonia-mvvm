@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -39,7 +40,9 @@ public partial class GameView : UserControl
     public GameView()
     {
         InitializeComponent();
-        LoadSprites();
+
+        // Load sprites on a background thread to avoid blocking the UI
+        Task.Run(() => LoadSpritesInBackground());
 
         _renderTimer = new DispatcherTimer
         {
@@ -80,8 +83,14 @@ public partial class GameView : UserControl
         return null;
     }
 
-    private void LoadSprites()
+    /// <summary>
+    /// Loads all sprite bitmaps on a background thread and marshals them to the UI thread.
+    /// Demonstrates use of Task.Run for off-thread work and Dispatcher for thread marshaling.
+    /// </summary>
+    private void LoadSpritesInBackground()
     {
+        var loadedSprites = new Dictionary<string, Bitmap>();
+
         // Load Pac-Man sprites for each direction
         string[] directions = ["up", "down", "left", "right"];
         foreach (var dir in directions)
@@ -91,7 +100,7 @@ public partial class GameView : UserControl
                 string key = $"pacman-{dir}-{i}";
                 var bitmap = LoadBitmapAsset($"Assets/Sprites/pacman-{dir}/{i}.png");
                 if (bitmap != null)
-                    _sprites[key] = bitmap;
+                    loadedSprites[key] = bitmap;
             }
         }
 
@@ -101,7 +110,7 @@ public partial class GameView : UserControl
         {
             var bitmap = LoadBitmapAsset($"Assets/Sprites/ghosts/{ghost}.png");
             if (bitmap != null)
-                _sprites[ghost] = bitmap;
+                loadedSprites[ghost] = bitmap;
         }
 
         // Load dot and fruit sprites
@@ -110,8 +119,18 @@ public partial class GameView : UserControl
         {
             var bitmap = LoadBitmapAsset($"Assets/Sprites/other/{item}.png");
             if (bitmap != null)
-                _sprites[item] = bitmap;
+                loadedSprites[item] = bitmap;
         }
+
+        // Marshal loaded sprites back to the UI thread
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var kvp in loadedSprites)
+            {
+                _sprites[kvp.Key] = kvp.Value;
+            }
+            Console.WriteLine($"[SpriteLoader] Loaded {loadedSprites.Count} sprites on background thread");
+        });
     }
 
     private void OnLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
