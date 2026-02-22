@@ -23,13 +23,17 @@ public class ScoreService
         _scorePath = Path.Combine(appFolder, ScoreFileName);
     }
 
+    /// <summary>
+    /// Loads scores from JSON file using StreamReader.
+    /// </summary>
     public List<ScoreEntry> LoadScores()
     {
         try
         {
             if (File.Exists(_scorePath))
             {
-                string json = File.ReadAllText(_scorePath);
+                using var reader = new StreamReader(_scorePath);
+                string json = reader.ReadToEnd();
                 return JsonSerializer.Deserialize<List<ScoreEntry>>(json) ?? GetDefaultScores();
             }
         }
@@ -38,13 +42,17 @@ public class ScoreService
         return GetDefaultScores();
     }
 
+    /// <summary>
+    /// Saves scores to JSON file using StreamWriter.
+    /// </summary>
     public void SaveScores(List<ScoreEntry> scores)
     {
         try
         {
             var options = new JsonSerializerOptions { WriteIndented = true };
             string json = JsonSerializer.Serialize(scores, options);
-            File.WriteAllText(_scorePath, json);
+            using var writer = new StreamWriter(_scorePath, false);
+            writer.Write(json);
         }
         catch { }
     }
