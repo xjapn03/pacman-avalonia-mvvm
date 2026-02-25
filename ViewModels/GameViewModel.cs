@@ -43,6 +43,9 @@ public partial class GameViewModel : ViewModelBase
     [ObservableProperty]
     private string _statusMessage = "";
 
+    [ObservableProperty]
+    private bool _showScoreInputDialog = false;
+
     // Custom events for game state notifications
     /// <summary>
     /// Raised when Pac-Man eats a dot. Carries the score value of the dot eaten.
@@ -349,21 +352,31 @@ public partial class GameViewModel : ViewModelBase
 
             Console.WriteLine("[GameViewModel] Game Won! Score: {0}", Score);
 
-            // Save score in background WITHOUT blocking navigation
+            // Check if score qualifies for top 5
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    var scoreEntry = new ScoreEntry("PLAYER", Score);
                     var scores = await _scoreService.LoadScoresAsync();
-                    scores.Add(scoreEntry);
-                    scores = scores.OrderByDescending(s => s.Score).Take(10).ToList();
-                    await _scoreService.SaveScoresAsync(scores);
-                    Console.WriteLine($"[GameViewModel] Score saved: {Score}");
+
+                    // Check if score qualifies for top 5
+                    bool qualifiesForTop5 = scores.Count < 5 || Score > scores.OrderByDescending(s => s.Score).Last().Score;
+
+                    if (qualifiesForTop5)
+                    {
+                        Console.WriteLine("[GameViewModel] Score qualifies for top 5!");
+                        Dispatcher.UIThread.Post(() => ShowScoreInputDialog = true);
+                    }
+                    else
+                    {
+                        // Score doesn't qualify, just save without prompting for name
+                        await SaveScore("PLAYER");
+                    }
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[GameViewModel] Error saving score: {ex.Message}");
+                    Console.WriteLine($"[GameViewModel] Error checking top 5: {ex.Message}");
+                    Dispatcher.UIThread.Post(() => ShowScoreInputDialog = false);
                 }
             });
         }
@@ -380,21 +393,31 @@ public partial class GameViewModel : ViewModelBase
 
         Console.WriteLine("[GameViewModel] Game Over! Score: {0}", Score);
 
-        // Save score in background WITHOUT blocking navigation
+        // Check if score qualifies for top 5
         _ = Task.Run(async () =>
         {
             try
             {
-                var scoreEntry = new ScoreEntry("PLAYER", Score);
                 var scores = await _scoreService.LoadScoresAsync();
-                scores.Add(scoreEntry);
-                scores = scores.OrderByDescending(s => s.Score).Take(10).ToList();
-                await _scoreService.SaveScoresAsync(scores);
-                Console.WriteLine($"[GameViewModel] Score saved: {Score}");
+
+                // Check if score qualifies for top 5
+                bool qualifiesForTop5 = scores.Count < 5 || Score > scores.OrderByDescending(s => s.Score).Last().Score;
+
+                if (qualifiesForTop5)
+                {
+                    Console.WriteLine("[GameViewModel] Score qualifies for top 5!");
+                    Dispatcher.UIThread.Post(() => ShowScoreInputDialog = true);
+                }
+                else
+                {
+                    // Score doesn't qualify, just save without prompting for name
+                    await SaveScore("PLAYER");
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[GameViewModel] Error saving score: {ex.Message}");
+                Console.WriteLine($"[GameViewModel] Error checking top 5: {ex.Message}");
+                Dispatcher.UIThread.Post(() => ShowScoreInputDialog = false);
             }
         });
     }
@@ -405,6 +428,39 @@ public partial class GameViewModel : ViewModelBase
         {
             PacMan.NextDirection = direction;
         }
+    }
+
+    /// <summary>
+    /// Saves a score with the given player name to the top 5 list.
+    /// </summary>
+    private async Task SaveScore(string playerName)
+    {
+        try
+        {
+            var scoreEntry = new ScoreEntry(playerName, Score);
+            var scores = await _scoreService.LoadScoresAsync();
+            scores.Add(scoreEntry);
+            scores = scores.OrderByDescending(s => s.Score).Take(5).ToList();
+            await _scoreService.SaveScoresAsync(scores);
+
+            Console.WriteLine($"[GameViewModel] Score saved for {playerName}: {Score}");
+
+            // Hide the dialog
+            ShowScoreInputDialog = false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[GameViewModel] Error saving score: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Called when the user submits a name from the score input dialog.
+    /// </summary>
+    public void OnScoreNameSubmitted(string playerName)
+    {
+        Console.WriteLine($"[GameViewModel] Score name submitted: {playerName}");
+        _ = SaveScore(playerName);
     }
 
     [RelayCommand]
