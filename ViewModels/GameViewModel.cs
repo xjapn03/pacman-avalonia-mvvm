@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -69,6 +70,10 @@ public partial class GameViewModel : ViewModelBase
     public int CanvasWidth => GameConstants.CanvasWidth;
     public int CanvasHeight => GameConstants.CanvasHeight;
 
+    private int _lastCherryScoreThreshold = 0;
+    private const int CherryScoreInterval = 1000;
+    private const int MaxLives = GameConstants.InitialLives + 2;
+
     public GameViewModel(SoundService soundService, ScoreService scoreService, Action<string> navigateAction)
     {
         _soundService = soundService;
@@ -90,6 +95,7 @@ public partial class GameViewModel : ViewModelBase
 
         Lives = GameConstants.InitialLives;
         Score = 0;
+        _lastCherryScoreThreshold = 0;
 
         _gameTimer = new DispatcherTimer
         {
@@ -112,14 +118,14 @@ public partial class GameViewModel : ViewModelBase
             ("Inky", Brushes.Cyan)
         };
 
-        var spawns = Map.GhostSpawns;
-        for (int i = 0; i < Math.Min(ghostData.Length, spawns.Length); i++)
+        var spawnsArray = Map.GhostSpawns.ToArray();
+        for (int i = 0; i < Math.Min(ghostData.Length, spawnsArray.Length); i++)
         {
             var ghost = new Ghost(
                 ghostData[i].name,
                 ghostData[i].color,
-                spawns[i].col * GameConstants.CellSize,
-                spawns[i].row * GameConstants.CellSize
+                spawnsArray[i].col * GameConstants.CellSize,
+                spawnsArray[i].row * GameConstants.CellSize
             );
             Ghosts.Add(ghost);
         }
@@ -139,6 +145,8 @@ public partial class GameViewModel : ViewModelBase
         UpdatePacMan(deltaSeconds);
         UpdateGhosts(deltaSeconds);
         CheckDotCollision();
+        CheckCherrySpawn();
+        CheckCherryCollision();
         CheckGhostCollision();
         CheckWinCondition();
     }
@@ -288,6 +296,38 @@ public partial class GameViewModel : ViewModelBase
         }
     }
 
+    private void CheckCherrySpawn()
+    {
+        // Spawn cherry every CherryScoreInterval points, if not already present
+        if (Score / CherryScoreInterval > _lastCherryScoreThreshold / CherryScoreInterval && !Map.HasCherry)
+        {
+            bool placed = Map.PlaceCherryRandomly();
+            if (placed)
+            {
+                _lastCherryScoreThreshold = (Score / CherryScoreInterval) * CherryScoreInterval;
+            }
+        }
+    }
+
+    private void CheckCherryCollision()
+    {
+        var cherryPos = Map.GetCherryPosition();
+        if (cherryPos.HasValue)
+        {
+            int row = PacMan.GridRow;
+            int col = PacMan.GridCol;
+            if (row == cherryPos.Value.row && col == cherryPos.Value.col)
+            {
+                Map.RemoveCherry();
+                if (Lives < MaxLives)
+                {
+                    Lives++;
+                }
+                _soundService.PlayEatCherry();
+            }
+        }
+    }
+
     /// <summary>
     /// Uses LINQ Any to detect ghost collision instead of manual foreach loop.
     /// </summary>
@@ -330,12 +370,12 @@ public partial class GameViewModel : ViewModelBase
         var pacSpawn = Map.PacManSpawn;
         PacMan.Reset(pacSpawn.col * GameConstants.CellSize, pacSpawn.row * GameConstants.CellSize);
 
-        var ghostSpawns = Map.GhostSpawns;
-        for (int i = 0; i < Ghosts.Count && i < ghostSpawns.Length; i++)
+        var ghostSpawnsArray = Map.GhostSpawns.ToArray();
+        for (int i = 0; i < Ghosts.Count && i < ghostSpawnsArray.Length; i++)
         {
             Ghosts[i].Reset(
-                ghostSpawns[i].col * GameConstants.CellSize,
-                ghostSpawns[i].row * GameConstants.CellSize
+                ghostSpawnsArray[i].col * GameConstants.CellSize,
+                ghostSpawnsArray[i].row * GameConstants.CellSize
             );
         }
     }

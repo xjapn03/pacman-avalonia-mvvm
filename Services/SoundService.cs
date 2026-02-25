@@ -95,4 +95,10 @@ public class SoundService
         if (_isMuted) return;
         Task.Run(async () => await PlaySoundAsync(_startPlayer, "start.wav"));
     }
+
+    public void PlayEatCherry()
+    {
+        if (_isMuted) return;
+        Task.Run(async () => await PlaySoundAsync(_eatFruitPlayer, "eat_fruit.wav"));
+    }
 }

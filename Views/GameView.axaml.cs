@@ -520,7 +520,45 @@ public partial class GameView : UserControl
 
         UpdateEntityPositions();
         UpdateDotVisibility();
+        UpdateCherryVisibility();
         UpdateAnimation();
+    }
+
+    private void UpdateCherryVisibility()
+    {
+        if (_viewModel == null) return;
+        var cherryPos = _viewModel.Map.GetCherryPosition();
+        if (cherryPos.HasValue)
+        {
+            // If cherry image does not exist, create it
+            if (_cherryImage == null)
+            {
+                if (_sprites.TryGetValue("strawberry", out var cherryBitmap))
+                {
+                    _cherryImage = new Image
+                    {
+                        Source = cherryBitmap,
+                        Width = 16,
+                        Height = 16
+                    };
+                    GameCanvas.Children.Add(_cherryImage);
+                }
+            }
+            if (_cherryImage != null)
+            {
+                int cellSize = GameConstants.CellSize;
+                Canvas.SetLeft(_cherryImage, cherryPos.Value.col * cellSize + cellSize / 2 - 8);
+                Canvas.SetTop(_cherryImage, cherryPos.Value.row * cellSize + cellSize / 2 - 8);
+                _cherryImage.IsVisible = true;
+            }
+        }
+        else
+        {
+            if (_cherryImage != null)
+            {
+                _cherryImage.IsVisible = false;
+            }
+        }
     }
 
     private void UpdateAnimation()

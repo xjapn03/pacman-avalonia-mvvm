@@ -20,12 +20,13 @@ public class GameMap
     public (int row, int col) PacManSpawn => (23, 14);
 
     // Ghost spawn positions (center of ghost house)
-    public (int row, int col)[] GhostSpawns => 
+    public (int row, int col)[] GhostSpawnsArray =>
     [
         (14, 11),
         (14, 14),
         (14, 16)
     ];
+    public IEnumerable<(int row, int col)> GhostSpawns => GhostSpawnsArray;
 
     private static readonly string[] MapLayout =
     [
@@ -61,6 +62,66 @@ public class GameMap
         "#..........................#",  // 29
         "############################"   // 30
     ];
+
+    private (int row, int col)? _cherryPosition = null;
+    private readonly Random _random = new();
+
+    /// <summary>
+    /// Returns true if a cherry is currently present on the map.
+    /// </summary>
+    public bool HasCherry => _cherryPosition.HasValue;
+
+    /// <summary>
+    /// Returns the current cherry position if present.
+    /// </summary>
+    public (int row, int col)? GetCherryPosition() => _cherryPosition;
+
+    /// <summary>
+    /// Places a cherry at a random valid position (empty or dot cell, not wall/ghost house).
+    /// Returns true if placed, false if not possible.
+    /// </summary>
+    public bool PlaceCherryRandomly()
+    {
+        // Get all valid positions (not wall, not ghost house, not PacMan spawn, not ghost spawns, not already cherry)
+        var validCells = new List<(int row, int col)>();
+        for (int row = 0; row < Height; row++)
+        {
+            for (int col = 0; col < Width; col++)
+            {
+                var cell = _cells[row, col];
+                if ((cell == CellType.Empty || cell == CellType.SmallDot || cell == CellType.BigDot)
+                    && (row, col) != PacManSpawn
+                    && !GhostSpawnsArray.Contains((row, col))
+                    && _cherryPosition != (row, col))
+                {
+                    validCells.Add((row, col));
+                }
+            }
+        }
+        if (validCells.Count == 0)
+            return false;
+        var idx = _random.Next(validCells.Count);
+        var pos = validCells[idx];
+        // Save previous cell type if needed (optional: for restoring dot after cherry eaten)
+        _cells[pos.row, pos.col] = CellType.Cherry;
+        _cherryPosition = pos;
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the cherry from the map (sets cell to empty).
+    /// </summary>
+    public void RemoveCherry()
+    {
+        if (_cherryPosition.HasValue)
+        {
+            var (row, col) = _cherryPosition.Value;
+            // Remove cherry (set to empty)
+            if (_cells[row, col] == CellType.Cherry)
+                _cells[row, col] = CellType.Empty;
+            _cherryPosition = null;
+        }
+    }
 
     public GameMap()
     {
@@ -262,5 +323,6 @@ public class GameMap
                 _cells[row, col] = _originalCells[row, col];
             }
         }
+        _cherryPosition = null;
     }
 }
