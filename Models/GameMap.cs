@@ -92,6 +92,7 @@ public class GameMap
                 if ((cell == CellType.Empty || cell == CellType.SmallDot || cell == CellType.BigDot)
                     && (row, col) != PacManSpawn
                     && !GhostSpawnsArray.Contains((row, col))
+                    && cell != CellType.GhostHouse // Prevent cherry in ghost house
                     && _cherryPosition != (row, col))
                 {
                     validCells.Add((row, col));

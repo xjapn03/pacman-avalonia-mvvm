@@ -323,6 +323,7 @@ public partial class GameViewModel : ViewModelBase
                 {
                     Lives++;
                 }
+                Score += 200;
                 _soundService.PlayEatCherry();
             }
         }
