@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+xmlns:vm="using:CapstoneAvaloniaPacMan.ViewModels"
+xmlns:local="using:CapstoneAvaloniaPacMan.Views"
+xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="700"
+x:Class="CapstoneAvaloniaPacMan.Views.GameView"
+x:DataType="vm:GameViewModel"
+Background="#000000"
+Focusable="True"
+KeyDown="OnKeyDown">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Header with Score and Lives -->
+        <Border Grid.Row="0" Background="#1a1a2e" Padding="20,10">
+            <Grid ColumnDefinitions="*,Auto,*">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="SCORE:" Foreground="White" FontSize="18" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Score}" Foreground="#FFFF00" FontSize="18" FontWeight="Bold"/>
+                </StackPanel>
+
+                <TextBlock Grid.Column="1" Text="PAC-MAN" Foreground="#FFFF00" 
+                           FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
+                    <TextBlock Text="LIFES:" Foreground="White" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <ItemsControl ItemsSource="{Binding Lives, Converter={x:Static local:LivesConverter.Instance}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="5"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Ellipse Width="20" Height="20" Fill="#FFFF00"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Game Canvas -->
+        <Border Grid.Row="1" Background="#000000" 
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                BorderBrush="#2121DE" BorderThickness="3">
+            <Canvas x:Name="GameCanvas" 
+                    Width="{Binding CanvasWidth}" 
+                    Height="{Binding CanvasHeight}"
+                    Background="#000000"/>
+        </Border>
+
+        <!-- Status Message / Game Over Overlay -->
+        <Border Grid.Row="1" 
+                Background="#80000000"
+                IsVisible="{Binding GameStatus, Converter={x:Static local:GameOverConverter.Instance}}"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="20" Margin="40">
+                <TextBlock Text="{Binding StatusMessage}" 
+                           Foreground="#FF0000" 
+                           FontSize="48" 
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Score, StringFormat='Score Final: {0}'}" 
+                           Foreground="White" 
+                           FontSize="24"
+                           HorizontalAlignment="Center"/>
+                <!-- Buttons only visible when score input dialog is NOT shown -->
+                <StackPanel Orientation="Horizontal" Spacing="20" HorizontalAlignment="Center"
+                            IsVisible="{Binding !ShowScoreInputDialog}">
+                    <Button Content="RESTART" 
+                            Command="{Binding RestartCommand}"
+                            Width="150" Height="40"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#2121DE" Foreground="White"/>
+					<Button Content="SCOREBOARD"
+                            Command="{Binding GoToScoreBoardCommand}"
+                            Width="150" Height="40"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#FF8C00" Foreground="White"/>
+                    <Button Content="MENU" 
+                            Command="{Binding GoToMenuCommand}"
+                            Width="150" Height="40"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#FF0000" Foreground="White"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Score Input Dialog (shown when score qualifies for top 5) - MUST BE LAST FOR Z-ORDER -->
+        <Border Grid.Row="1" 
+                Background="#80000000"
+                IsVisible="{Binding ShowScoreInputDialog}"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <local:ScoreInputDialog x:Name="ScoreInputDialog"/>
+        </Border>
+
+        <!-- Footer with Instructions -->
+        <Border Grid.Row="2" Background="#1a1a2e" Padding="10">
+            <TextBlock Text="←→ ↑↓ to move Pac-Man | ESC to exit" 
+                       Foreground="#808080" 
+                       FontSize="14"
+                       HorizontalAlignment="Center"/>
+        </Border>
+    </Grid>
+</UserControl>
