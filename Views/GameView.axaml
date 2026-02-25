@@ -74,11 +74,16 @@ KeyDown="OnKeyDown">
                             Width="150" Height="40"
                             FontSize="16" FontWeight="Bold"
                             Background="#2121DE" Foreground="White"/>
+					<Button Content="SCOREBOARD"
+                            Command="{Binding GoToScoreBoardCommand}"
+                            Width="150" Height="40"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#FF8C00" Foreground="White"/>
                     <Button Content="MENU" 
                             Command="{Binding GoToMenuCommand}"
                             Width="150" Height="40"
                             FontSize="16" FontWeight="Bold"
-                            Background="#FF8C00" Foreground="White"/>
+                            Background="#b81414" Foreground="White"/>
                 </StackPanel>
             </StackPanel>
         </Border>

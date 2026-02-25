@@ -565,6 +565,7 @@ public partial class GameViewModel : ViewModelBase
     /// <summary>
     /// Internal method to navigate to scoreboard when game ends.
     /// </summary>
+    [RelayCommand]
     private void GoToScoreBoard()
     {
         _gameTimer.Stop();
