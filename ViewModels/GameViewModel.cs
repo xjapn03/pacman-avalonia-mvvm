@@ -268,10 +268,43 @@ public partial class GameViewModel : ViewModelBase
 
     private static void HandleTunnelWrap(GameEntity entity)
     {
-        if (entity.X < -GameConstants.CellSize)
-            entity.MoveTo(GameConstants.CanvasWidth, entity.Y);
-        else if (entity.X > GameConstants.CanvasWidth)
-            entity.MoveTo(-GameConstants.CellSize, entity.Y);
+        int cellSize = GameConstants.CellSize;
+        int tunnelRow = 14; // Tunnel row
+        int leftCol = 0;
+        int rightCol = GameConstants.BoardWidth - 1;
+
+        int row = (int)Math.Round(entity.Y / cellSize);
+        int col = (int)Math.Round(entity.X / cellSize);
+
+        // Tunnel wrap logic for both directions
+        if (row == tunnelRow)
+        {
+            // If at left edge and moving left, wrap to right
+            if (col == leftCol && entity is PacMan pac && pac.CurrentDirection == Direction.Left)
+            {
+                entity.MoveTo(rightCol * cellSize, entity.Y);
+                return;
+            }
+            // If at right edge and moving right, wrap to left
+            if (col == rightCol && entity is PacMan pac2 && pac2.CurrentDirection == Direction.Right)
+            {
+                entity.MoveTo(leftCol * cellSize, entity.Y);
+                return;
+            }
+            // Fallback: if out of bounds (for ghosts or other entities)
+            if (entity.X < -cellSize)
+                entity.MoveTo(rightCol * cellSize, entity.Y);
+            else if (entity.X > GameConstants.CanvasWidth)
+                entity.MoveTo(leftCol * cellSize, entity.Y);
+        }
+        else
+        {
+            // Classic wrap for other rows
+            if (entity.X < -cellSize)
+                entity.MoveTo(GameConstants.CanvasWidth, entity.Y);
+            else if (entity.X > GameConstants.CanvasWidth)
+                entity.MoveTo(-cellSize, entity.Y);
+        }
     }
 
     private void CheckDotCollision()
