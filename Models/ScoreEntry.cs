@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.Json.Serialization;
 
 namespace CapstoneAvaloniaPacMan.Models;
 
@@ -7,8 +8,13 @@ namespace CapstoneAvaloniaPacMan.Models;
 /// </summary>
 public class ScoreEntry
 {
+    [JsonPropertyName("name")]
     public string PlayerName { get; set; } = "CurrentPlayer";
+
+    [JsonPropertyName("score")]
     public int Score { get; set; }
+
+    [JsonIgnore]
     public DateTime Date { get; set; } = DateTime.Now;
 
     public ScoreEntry() { }
@@ -20,3 +26,4 @@ public class ScoreEntry
         Date = DateTime.Now;
     }
 }
+
