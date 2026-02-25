@@ -22,6 +22,7 @@ public partial class GameView : UserControl
 {
     private GameViewModel? _viewModel;
     private readonly DispatcherTimer _renderTimer;
+    private ScoreInputDialog? _scoreInputDialog;
 
     // Cached shapes for rendering
     private readonly Dictionary<(int row, int col), Control> _wallShapes = [];
@@ -226,10 +227,33 @@ public partial class GameView : UserControl
                 Dispatcher.UIThread.Post(() =>
                 {
                     InitializeGameCanvas();
+                    InitializeScoreInputDialog();
+                    ConnectScoreInputDialog();
                     _renderTimer.Start();
                 });
             });
         }
+    }
+
+    /// <summary>
+    /// Initializes the score input dialog from the UI tree.
+    /// </summary>
+    private void InitializeScoreInputDialog()
+    {
+        _scoreInputDialog = this.FindControl<ScoreInputDialog>("ScoreInputDialog");
+        if (_scoreInputDialog != null)
+        {
+            Console.WriteLine("[GameView] Score input dialog initialized");
+        }
+    }
+
+    /// <summary>
+    /// Connects the score input dialog events to the ViewModel methods.
+    /// </summary>
+    private void ConnectScoreInputDialog()
+    {
+        // Dialog is connected through data binding and events
+        Console.WriteLine("[GameView] Score input dialog connected");
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -243,6 +267,17 @@ public partial class GameView : UserControl
                     RefreshMapShapes();
                 }
             });
+        }
+
+        if (e.PropertyName == nameof(GameViewModel.ShowScoreInputDialog))
+        {
+            if (_viewModel?.ShowScoreInputDialog == true && _scoreInputDialog is not null)
+            {
+                Console.WriteLine("[GameView] Showing score input dialog");
+                _scoreInputDialog.SetScore(_viewModel.Score);
+                _scoreInputDialog.IsVisible = true;
+                _scoreInputDialog.FocusInput();
+            }
         }
     }
 
