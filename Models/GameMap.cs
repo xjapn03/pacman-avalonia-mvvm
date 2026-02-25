@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace CapstoneAvaloniaPacMan.Models;
 
@@ -18,12 +20,13 @@ public class GameMap
     public (int row, int col) PacManSpawn => (23, 14);
 
     // Ghost spawn positions (center of ghost house)
-    public (int row, int col)[] GhostSpawns => 
+    public (int row, int col)[] GhostSpawnsArray =>
     [
         (14, 11),
         (14, 14),
         (14, 16)
     ];
+    public IEnumerable<(int row, int col)> GhostSpawns => GhostSpawnsArray;
 
     private static readonly string[] MapLayout =
     [
@@ -59,6 +62,67 @@ public class GameMap
         "#..........................#",  // 29
         "############################"   // 30
     ];
+
+    private (int row, int col)? _cherryPosition = null;
+    private readonly Random _random = new();
+
+    /// <summary>
+    /// Returns true if a cherry is currently present on the map.
+    /// </summary>
+    public bool HasCherry => _cherryPosition.HasValue;
+
+    /// <summary>
+    /// Returns the current cherry position if present.
+    /// </summary>
+    public (int row, int col)? GetCherryPosition() => _cherryPosition;
+
+    /// <summary>
+    /// Places a cherry at a random valid position (empty or dot cell, not wall/ghost house).
+    /// Returns true if placed, false if not possible.
+    /// </summary>
+    public bool PlaceCherryRandomly()
+    {
+        // Get all valid positions (not wall, not ghost house, not PacMan spawn, not ghost spawns, not already cherry)
+        var validCells = new List<(int row, int col)>();
+        for (int row = 0; row < Height; row++)
+        {
+            for (int col = 0; col < Width; col++)
+            {
+                var cell = _cells[row, col];
+                if ((cell == CellType.Empty || cell == CellType.SmallDot || cell == CellType.BigDot)
+                    && (row, col) != PacManSpawn
+                    && !GhostSpawnsArray.Contains((row, col))
+                    && cell != CellType.GhostHouse // Prevent cherry in ghost house
+                    && _cherryPosition != (row, col))
+                {
+                    validCells.Add((row, col));
+                }
+            }
+        }
+        if (validCells.Count == 0)
+            return false;
+        var idx = _random.Next(validCells.Count);
+        var pos = validCells[idx];
+        // Save previous cell type if needed (optional: for restoring dot after cherry eaten)
+        _cells[pos.row, pos.col] = CellType.Cherry;
+        _cherryPosition = pos;
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the cherry from the map (sets cell to empty).
+    /// </summary>
+    public void RemoveCherry()
+    {
+        if (_cherryPosition.HasValue)
+        {
+            var (row, col) = _cherryPosition.Value;
+            // Remove cherry (set to empty)
+            if (_cells[row, col] == CellType.Cherry)
+                _cells[row, col] = CellType.Empty;
+            _cherryPosition = null;
+        }
+    }
 
     public GameMap()
     {
@@ -124,19 +188,19 @@ public class GameMap
     public bool CanMove(double x, double y, Direction direction)
     {
         int cellSize = GameConstants.CellSize;
-        
+
         // Calculate center of entity
         double centerX = x + cellSize / 2.0;
         double centerY = y + cellSize / 2.0;
-        
+
         // Current grid position
         int currentRow = (int)(centerY / cellSize);
         int currentCol = (int)(centerX / cellSize);
-        
+
         // Target cell based on direction
         int targetRow = currentRow;
         int targetCol = currentCol;
-        
+
         switch (direction)
         {
             case Direction.Up: targetRow--; break;
@@ -145,14 +209,14 @@ public class GameMap
             case Direction.Right: targetCol++; break;
             default: return false;
         }
-        
+
         // Check if target cell is walkable
         if (!IsWalkable(targetRow, targetCol))
             return false;
-        
+
         // For perpendicular movement, check alignment tolerance
         const double alignmentTolerance = 5.0;
-        
+
         if (direction == Direction.Up || direction == Direction.Down)
         {
             // Must be roughly aligned horizontally
@@ -174,19 +238,19 @@ public class GameMap
     {
         int cellSize = GameConstants.CellSize;
         const double hitboxMargin = 2.0;
-        
+
         // Calculate hitbox corners based on movement direction
         double left = x + hitboxMargin;
         double right = x + cellSize - hitboxMargin;
         double top = y + hitboxMargin;
         double bottom = y + cellSize - hitboxMargin;
-        
+
         // Check the cells that the hitbox overlaps
         int minCol = (int)(left / cellSize);
         int maxCol = (int)(right / cellSize);
         int minRow = (int)(top / cellSize);
         int maxRow = (int)(bottom / cellSize);
-        
+
         for (int row = minRow; row <= maxRow; row++)
         {
             for (int col = minCol; col <= maxCol; col++)
@@ -195,7 +259,7 @@ public class GameMap
                     return false;
             }
         }
-        
+
         return true;
     }
 
@@ -206,17 +270,17 @@ public class GameMap
     {
         int cellSize = GameConstants.CellSize;
         const double hitboxMargin = 2.0;
-        
+
         double left = x + hitboxMargin;
         double right = x + cellSize - hitboxMargin;
         double top = y + hitboxMargin;
         double bottom = y + cellSize - hitboxMargin;
-        
+
         int minCol = (int)(left / cellSize);
         int maxCol = (int)(right / cellSize);
         int minRow = (int)(top / cellSize);
         int maxRow = (int)(bottom / cellSize);
-        
+
         for (int row = minRow; row <= maxRow; row++)
         {
             for (int col = minCol; col <= maxCol; col++)
@@ -225,25 +289,27 @@ public class GameMap
                     return false;
             }
         }
-        
+
         return true;
     }
 
     /// <summary>
-    /// Counts remaining dots on the map.
+    /// Returns all cells as a flat sequence of (row, col, CellType) tuples using LINQ.
+    /// </summary>
+    public IEnumerable<(int row, int col, CellType type)> GetAllCells()
+    {
+        return Enumerable.Range(0, Height)
+            .SelectMany(row => Enumerable.Range(0, Width)
+                .Select(col => (row, col, type: _cells[row, col])));
+    }
+
+    /// <summary>
+    /// Counts remaining dots on the map using LINQ.
     /// </summary>
     public int CountRemainingDots()
     {
-        int count = 0;
-        for (int row = 0; row < Height; row++)
-        {
-            for (int col = 0; col < Width; col++)
-            {
-                if (_cells[row, col] == CellType.SmallDot || _cells[row, col] == CellType.BigDot)
-                    count++;
-            }
-        }
-        return count;
+        return GetAllCells()
+            .Count(cell => cell.type == CellType.SmallDot || cell.type == CellType.BigDot);
     }
 
     /// <summary>
@@ -258,5 +324,6 @@ public class GameMap
                 _cells[row, col] = _originalCells[row, col];
             }
         }
+        _cherryPosition = null;
     }
 }

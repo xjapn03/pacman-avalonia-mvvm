@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CapstoneAvaloniaPacMan.Views.ScoreInputDialog"
+             x:DataType="x:Object"
+             Width="400" Height="280"
+             Background="#1a1a2e"
+             BorderBrush="#2121DE"
+             BorderThickness="3">
+
+    <StackPanel Margin="30" Spacing="15" VerticalAlignment="Center">
+        <!-- Title -->
+        <TextBlock Text="HIGH SCORE!" 
+                   Foreground="#FFFF00" 
+                   FontSize="28" 
+                   FontWeight="Bold"
+                   HorizontalAlignment="Center"/>
+
+        <!-- Score Display -->
+        <TextBlock x:Name="ScoreText"
+                   Text="Score: 1000" 
+                   Foreground="White" 
+                   FontSize="20"
+                   HorizontalAlignment="Center"/>
+
+        <!-- Name Input Label -->
+        <TextBlock Text="Enter Your Name:" 
+                   Foreground="White" 
+                   FontSize="16"
+                   Margin="0,10,0,0"/>
+
+        <!-- Name Input Field -->
+        <TextBox x:Name="NameInput"
+                 Height="40"
+                 Padding="10"
+                 FontSize="16"
+                 Background="#000000"
+                 Foreground="White"
+                 Watermark="Player Name"
+                 MaxLength="20"/>
+
+        <!-- Buttons -->
+        <StackPanel Orientation="Horizontal" 
+                    Spacing="15"
+                    HorizontalAlignment="Center"
+                    Margin="0,15,0,0">
+            <Button x:Name="SubmitButton"
+                    Content="SUBMIT" 
+                    Width="120" 
+                    Height="40"
+                    Background="#2121DE" 
+                    Foreground="White"
+                    FontSize="14"
+                    FontWeight="Bold"
+                    Click="OnSubmitClicked"/>
+
+            <Button x:Name="SkipButton"
+                    Content="SKIP" 
+                    Width="120" 
+                    Height="40"
+                    Background="#666666" 
+                    Foreground="White"
+                    FontSize="14"
+                    FontWeight="Bold"
+                    Click="OnSkipClicked"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
+
