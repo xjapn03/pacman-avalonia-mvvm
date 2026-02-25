@@ -11,7 +11,7 @@ Una recreacion funcional de PAC-MAN construida desde cero con arquitectura MVVM,
 
 | Menu Principal | Gameplay | ScoreBoard |
 | :---: | :---: | :---: |
-| <img src="Assets/captures/MainMenu.png" width="300"> | <img src="Assets/captures/GamePlay.png" width="300"> | <img src="Assets/captures/ScoreBoard.png" width="300"> |
+| <img src="Assets/captures/MainMenu.PNG" width="300"> | <img src="Assets/captures/GamePlay.PNG" width="300"> | <img src="Assets/captures/ScoreBoard.PNG" width="300"> |
 
 ---
 
