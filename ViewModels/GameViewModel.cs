@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -342,9 +344,28 @@ public partial class GameViewModel : ViewModelBase
             GameStatus = GameStatus.Won;
             StatusMessage = "GANASTE!";
             _gameTimer.Stop();
-            _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
             GameStatusChanged?.Invoke(this, GameStatus.Won);
             _eventNotifier.NotifyGameWon(Score);
+
+            Console.WriteLine("[GameViewModel] Game Won! Score: {0}", Score);
+
+            // Save score in background WITHOUT blocking navigation
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var scoreEntry = new ScoreEntry("PLAYER", Score);
+                    var scores = await _scoreService.LoadScoresAsync();
+                    scores.Add(scoreEntry);
+                    scores = scores.OrderByDescending(s => s.Score).Take(10).ToList();
+                    await _scoreService.SaveScoresAsync(scores);
+                    Console.WriteLine($"[GameViewModel] Score saved: {Score}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[GameViewModel] Error saving score: {ex.Message}");
+                }
+            });
         }
     }
 
@@ -354,9 +375,28 @@ public partial class GameViewModel : ViewModelBase
         StatusMessage = "GAME OVER";
         _gameTimer.Stop();
         _soundService.PlayGameOver();
-        _scoreService.AddScore(new ScoreEntry("PLAYER", Score));
         GameStatusChanged?.Invoke(this, GameStatus.GameOver);
         _eventNotifier.NotifyGameOver(Score);
+
+        Console.WriteLine("[GameViewModel] Game Over! Score: {0}", Score);
+
+        // Save score in background WITHOUT blocking navigation
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var scoreEntry = new ScoreEntry("PLAYER", Score);
+                var scores = await _scoreService.LoadScoresAsync();
+                scores.Add(scoreEntry);
+                scores = scores.OrderByDescending(s => s.Score).Take(10).ToList();
+                await _scoreService.SaveScoresAsync(scores);
+                Console.WriteLine($"[GameViewModel] Score saved: {Score}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[GameViewModel] Error saving score: {ex.Message}");
+            }
+        });
     }
 
     public void HandleKeyDown(Direction direction)
@@ -389,6 +429,17 @@ public partial class GameViewModel : ViewModelBase
     {
         _gameTimer.Stop();
         _navigateAction("Menu");
+        Console.WriteLine("[GameViewModel] Navigating to Menu");
+    }
+
+    /// <summary>
+    /// Internal method to navigate to scoreboard when game ends.
+    /// </summary>
+    private void GoToScoreBoard()
+    {
+        _gameTimer.Stop();
+        _navigateAction("ScoreBoard");
+        Console.WriteLine("[GameViewModel] Navigating to ScoreBoard");
     }
 
     public void Cleanup()
