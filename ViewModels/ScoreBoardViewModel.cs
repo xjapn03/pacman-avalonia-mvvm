@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CapstoneAvaloniaPacMan.Models;
@@ -20,12 +21,27 @@ public partial class ScoreBoardViewModel : ViewModelBase
     public ScoreBoardViewModel(ScoreService scoreService, Action<string> navigateAction)
     {
         _navigateAction = navigateAction;
-        
-        var scores = scoreService.LoadScores();
-        foreach (var score in scores.OrderByDescending(s => s.Score).Take(10))
+
+        // Load scores asynchronously without blocking UI
+        _ = Task.Run(async () =>
         {
-            Scores.Add(score);
-        }
+            try
+            {
+                var scores = await scoreService.LoadScoresAsync();
+                var topScores = scores.OrderByDescending(s => s.Score).Take(10).ToList();
+
+                foreach (var score in topScores)
+                {
+                    Scores.Add(score);
+                }
+
+                Console.WriteLine($"[ScoreBoardViewModel] Loaded {Scores.Count} scores");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ScoreBoardViewModel] Error loading scores: {ex.Message}");
+            }
+        });
     }
 
     [RelayCommand]
