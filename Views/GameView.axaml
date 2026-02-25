@@ -83,7 +83,7 @@ KeyDown="OnKeyDown">
                             Command="{Binding GoToMenuCommand}"
                             Width="150" Height="40"
                             FontSize="16" FontWeight="Bold"
-                            Background="#b81414" Foreground="White"/>
+                            Background="#FF0000" Foreground="White"/>
                 </StackPanel>
             </StackPanel>
         </Border>
