@@ -27,7 +27,7 @@ public partial class GameView : UserControl
     private readonly Dictionary<(int row, int col), Control> _wallShapes = [];
     private readonly Dictionary<(int row, int col), Control> _dotShapes = [];
     private Image? _pacmanImage;
-    private readonly List<Image> _ghostImages = [];
+    private readonly List<Control> _ghostImages = [];
     private Image? _cherryImage;
 
     // Sprite assets
@@ -55,6 +55,23 @@ public partial class GameView : UserControl
         Unloaded += OnUnloaded;
     }
 
+    /// <summary>
+    /// Waits for sprites to be loaded with a timeout to avoid deadlocks.
+    /// </summary>
+    private async Task WaitForSpritesAsync(int timeoutMs = 5000)
+    {
+        var startTime = DateTime.Now;
+        while (_sprites.Count == 0 && (DateTime.Now - startTime).TotalMilliseconds < timeoutMs)
+        {
+            await Task.Delay(10);
+        }
+
+        if (_sprites.Count == 0)
+        {
+            Console.WriteLine("[GameView] Warning: Sprites not loaded within timeout. Continuing anyway.");
+        }
+    }
+
 
 
     private static Bitmap? LoadBitmapAsset(string assetPath)
@@ -66,9 +83,15 @@ public partial class GameView : UserControl
             using var stream = System.Reflection.Assembly.GetExecutingAssembly()
                 .GetManifestResourceStream($"CapstoneAvaloniaPacMan.{assetPath.Replace('/', '.')}");
             if (stream != null)
+            {
+                Console.WriteLine($"[AssetLoader] Loaded from embedded resources: {assetPath}");
                 return new Bitmap(stream);
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AssetLoader] Exception loading embedded resource '{assetPath}': {ex.Message}");
+        }
 
         // Fallback: try loading from file system
         try
@@ -76,10 +99,21 @@ public partial class GameView : UserControl
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string fullPath = System.IO.Path.Combine(baseDir, assetPath);
             if (File.Exists(fullPath))
+            {
+                Console.WriteLine($"[AssetLoader] Loaded from file system: {fullPath}");
                 return new Bitmap(fullPath);
+            }
+            else
+            {
+                Console.WriteLine($"[AssetLoader] File not found: {fullPath}");
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AssetLoader] Exception loading from file system '{assetPath}': {ex.Message}");
+        }
 
+        Console.WriteLine($"[AssetLoader] FAILED to load asset: {assetPath}");
         return null;
     }
 
@@ -89,6 +123,7 @@ public partial class GameView : UserControl
     /// </summary>
     private void LoadSpritesInBackground()
     {
+        Console.WriteLine("[SpriteLoader] Starting background sprite load...");
         var loadedSprites = new Dictionary<string, Bitmap>();
 
         // Load Pac-Man sprites for each direction
@@ -100,7 +135,14 @@ public partial class GameView : UserControl
                 string key = $"pacman-{dir}-{i}";
                 var bitmap = LoadBitmapAsset($"Assets/Sprites/pacman-{dir}/{i}.png");
                 if (bitmap != null)
+                {
                     loadedSprites[key] = bitmap;
+                    Console.WriteLine($"[SpriteLoader] Loaded {key}");
+                }
+                else
+                {
+                    Console.WriteLine($"[SpriteLoader] Failed to load {key}");
+                }
             }
         }
 
@@ -110,7 +152,14 @@ public partial class GameView : UserControl
         {
             var bitmap = LoadBitmapAsset($"Assets/Sprites/ghosts/{ghost}.png");
             if (bitmap != null)
+            {
                 loadedSprites[ghost] = bitmap;
+                Console.WriteLine($"[SpriteLoader] Loaded ghost sprite: {ghost}");
+            }
+            else
+            {
+                Console.WriteLine($"[SpriteLoader] Failed to load ghost sprite: {ghost}");
+            }
         }
 
         // Load dot and fruit sprites
@@ -119,7 +168,14 @@ public partial class GameView : UserControl
         {
             var bitmap = LoadBitmapAsset($"Assets/Sprites/other/{item}.png");
             if (bitmap != null)
+            {
                 loadedSprites[item] = bitmap;
+                Console.WriteLine($"[SpriteLoader] Loaded item sprite: {item}");
+            }
+            else
+            {
+                Console.WriteLine($"[SpriteLoader] Failed to load item sprite: {item}");
+            }
         }
 
         // Marshal loaded sprites back to the UI thread
@@ -129,7 +185,7 @@ public partial class GameView : UserControl
             {
                 _sprites[kvp.Key] = kvp.Value;
             }
-            Console.WriteLine($"[SpriteLoader] Loaded {loadedSprites.Count} sprites on background thread");
+            Console.WriteLine($"[SpriteLoader] Successfully loaded {loadedSprites.Count} sprites on background thread");
         });
     }
 
@@ -162,8 +218,17 @@ public partial class GameView : UserControl
             _viewModel.DotEaten += OnDotEaten;
             _viewModel.LivesChanged += OnLivesChanged;
             _viewModel.GameStatusChanged += OnGameStatusChanged;
-            InitializeGameCanvas();
-            _renderTimer.Start();
+
+            // Wait for sprites to be loaded before initializing canvas
+            _ = Task.Run(async () =>
+            {
+                await WaitForSpritesAsync();
+                Dispatcher.UIThread.Post(() =>
+                {
+                    InitializeGameCanvas();
+                    _renderTimer.Start();
+                });
+            });
         }
     }
 
@@ -342,10 +407,15 @@ public partial class GameView : UserControl
         UpdatePacmanSprite(Direction.Right);
         GameCanvas.Children.Add(_pacmanImage);
 
+        Console.WriteLine($"[CreateDynamicEntities] Pac-Man created. Sprite loaded: {_pacmanImage.Source != null}");
+
         // Create ghost images with sprites
         string[] ghostNames = ["blinky", "pinky", "inky", "clyde"];
         for (int i = 0; i < _viewModel.Ghosts.Count; i++)
         {
+            var ghost = _viewModel.Ghosts[i];
+
+            // Create image for the ghost
             var ghostImage = new Image
             {
                 Width = cellSize,
@@ -353,13 +423,34 @@ public partial class GameView : UserControl
             };
 
             string ghostName = i < ghostNames.Length ? ghostNames[i] : "blinky";
+            bool spriteLoaded = false;
+
             if (_sprites.TryGetValue(ghostName, out var ghostBitmap))
             {
                 ghostImage.Source = ghostBitmap;
+                spriteLoaded = true;
+            }
+            else
+            {
+                // Fallback: use a colored rectangle if sprite is not loaded
+                var ghostRect = new Rectangle
+                {
+                    Width = cellSize,
+                    Height = cellSize,
+                    Fill = ghost.Color
+                };
+                Canvas.SetLeft(ghostRect, ghost.X);
+                Canvas.SetTop(ghostRect, ghost.Y);
+                GameCanvas.Children.Add(ghostRect);
+                _ghostImages.Add(ghostRect);
+                Console.WriteLine($"[CreateDynamicEntities] Ghost {i} ({ghost.Name}) - No sprite, using fallback rectangle");
+                continue;
             }
 
             GameCanvas.Children.Add(ghostImage);
             _ghostImages.Add(ghostImage);
+
+            Console.WriteLine($"[CreateDynamicEntities] Ghost {i} ({ghost.Name}) created. Sprite loaded: {spriteLoaded}");
         }
     }
 
@@ -429,8 +520,11 @@ public partial class GameView : UserControl
         // Update ghost positions
         for (int i = 0; i < _ghostImages.Count && i < _viewModel.Ghosts.Count; i++)
         {
-            Canvas.SetLeft(_ghostImages[i], _viewModel.Ghosts[i].X);
-            Canvas.SetTop(_ghostImages[i], _viewModel.Ghosts[i].Y);
+            var ghostControl = _ghostImages[i];
+            var ghost = _viewModel.Ghosts[i];
+
+            Canvas.SetLeft(ghostControl, ghost.X);
+            Canvas.SetTop(ghostControl, ghost.Y);
         }
     }
 
