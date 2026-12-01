@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        run: dotnet publish -c Release -r linux-x64 --self-contained false -o publish
+      - name: Package
+        run: cd publish && zip -r ../pacman-avalonia-linux-x64.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: pacman-avalonia-linux-x64.zip
+          generate_release_notes: true

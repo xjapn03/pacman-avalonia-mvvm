@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore
+      - name: Build
+        run: dotnet build -c Release --no-restore
+      - name: Package build output
+        run: |
+          cd bin/Release/net10.0
+          zip -r ../../../pacman-avalonia.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacman-avalonia-build
+          path: pacman-avalonia.zip
+          if-no-files-found: error
